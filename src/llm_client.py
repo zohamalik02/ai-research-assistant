@@ -4,8 +4,8 @@ from src.config import GEMINI_API_KEY
 
 class LLMClient:
 
-    def __init__(self, model_name: str = "gemini-3.8-flash"):
-        """Initializes the Gemini API client using the active Gemini 3.8 Flash model."""
+    def __init__(self, model_name: str = "gemini-3.5-flash-lite"):
+        """Initializes the Gemini API client using the active Gemini 2.5 Flash model."""
         if not GEMINI_API_KEY:
             raise ValueError("GEMINI_API_KEY is missing! Check your .env file.")
 
@@ -16,6 +16,15 @@ class LLMClient:
         except Exception:
             # Fallback to flash-lite if needed
             self.model = genai.GenerativeModel("gemini-3.5-flash-lite")
+
+    def get_embedding(self, text: str | list[str], task_type: str = "retrieval_document"):
+        """Generates vector embedding(s) for a single text or a list of texts."""
+        response = genai.embed_content(
+            model="models/gemini-embedding-001",
+            content=text,
+            task_type=task_type
+        )
+        return response["embedding"]
 
     def generate_response(self, prompt: str) -> str:
         """Generates a basic response for general prompts."""
