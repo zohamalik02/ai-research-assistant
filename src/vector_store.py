@@ -1,56 +1,49 @@
-import os
 import time
 import chromadb
-from src.llm_client import LLMClient
-from src.chunker import chunk_text
-from src.document_loader import load_document
 
-llm = LLMClient()
 
-db_path = os.path.join(os.path.dirname(__file__), "..", "chroma_db")
-chroma_client = chromadb.PersistentClient(path=db_path)
-collection = chroma_client.get_or_create_collection(name="research_papers")
+class VectorStore:
+    def __init__(self, persist_directory: str = "chroma_db", collection_name: str = "knowledge_base"):
+        self.client = chromadb.PersistentClient(path=persist_directory)
+        self.collection = self.client.get_or_create_collection(name=collection_name)
 
-def add_document_to_vector_store(file_path: str):
-    """Loads, chunks, and embeds a document in rate-limit-safe batches."""
-    text = load_document(file_path)
-    chunks = chunk_text(text, chunk_size=500, overlap=50)
-    
-    if not chunks:
-        print("No text found to add.")
-        return
+    def add_chunks(
+        self,
+        chunks: list[dict],
+        embed_fn,
+        batch_size: int = 4,
+        sleep_seconds: float = 12.0,
+    ) -> None:
+        """Embeds chunk dictionaries and stores them in ChromaDB with unique IDs and metadata."""
+        if not chunks:
+            return
 
-    print(f"Indexing {len(chunks)} chunks safely (Free Tier limit: 5/min)...")
+        for i in range(0, len(chunks), batch_size):
+            batch = chunks[i : i + batch_size]
+            ids = [chunk["id"] for chunk in batch]
+            documents = [chunk["text"] for chunk in batch]
+            metadatas = [chunk["metadata"] for chunk in batch]
 
-    batch_size = 4
-    for i in range(0, len(chunks), batch_size):
-        batch_chunks = chunks[i : i + batch_size]
-        batch_ids = [f"chunk_{j}" for j in range(i, i + len(batch_chunks))]
+            embeddings = embed_fn(documents)
 
-        print(f"Embedding chunks {i + 1} to {i + len(batch_chunks)}...")
-        batch_embeddings = llm.get_embedding(batch_chunks, task_type="retrieval_document")
+            self.collection.add(
+                ids=ids,
+                documents=documents,
+                embeddings=embeddings,
+                metadatas=metadatas,
+            )
 
-        collection.add(
-            documents=batch_chunks,
-            embeddings=batch_embeddings,
-            ids=batch_ids
+            if i + batch_size < len(chunks):
+                time.sleep(sleep_seconds)
+
+    def query(self, query_embedding: list[float], top_k: int = 4) -> dict:
+        """Queries the collection and returns matching documents, metadata, distances, and IDs."""
+        return self.collection.query(
+            query_embeddings=[query_embedding],
+            n_results=top_k,
+            include=["documents", "metadatas", "distances"],
         )
 
-        # Wait 62 seconds before the next batch so we never hit the 5/min quota
-        if i + batch_size < len(chunks):
-            print("Waiting 62 seconds for Free Tier quota reset...")
-            time.sleep(62)
-
-    print("Successfully stored all chunks and embeddings in ChromaDB!")
-
-def search_vector_store(query: str, n_results: int = 3) -> list[str]:
-    """Searches ChromaDB for the top N chunks most relevant to the query."""
-    query_vector = llm.get_embedding(query, task_type="retrieval_query")
-
-    results = collection.query(
-        query_embeddings=[query_vector],
-        n_results=n_results
-    )
-
-    matched_chunks = results["documents"][0] if results["documents"] else []
-    return matched_chunks
+    def count(self) -> int:
+        """Returns total number of stored chunks."""
+        return self.collection.count()

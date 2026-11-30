@@ -1,0 +1,7 @@
+Vector Databases and Embeddings
+
+Embeddings convert text, images, or audio into numerical arrays called vectors. Texts with similar meanings sit closer together in vector space, allowing semantic search to find relevant passages even when exact keywords do not match.
+
+ChromaDB is an open-source vector database that stores embeddings alongside raw text chunks and metadata dictionaries. Using persistent storage lets applications save indexed data locally on disk and reload it across sessions without recomputing embeddings every time.
+
+Metadata fields such as source filename, page number, and chunk index help filter search results and trace every retrieved passage back to its original document.

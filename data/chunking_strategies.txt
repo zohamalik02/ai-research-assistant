@@ -1,0 +1,7 @@
+Chunking Strategies for RAG
+
+Chunking splits long documents into smaller pieces so they fit within an embedding model's token limit and retrieve focused context during search. If chunks are too large, retrieval adds noise; if chunks are too small, important surrounding context may be lost.
+
+Chunk overlap repeats a small portion of text from the end of one chunk at the start of the next chunk. This reduces the risk of splitting a sentence or idea cleanly in half across a boundary.
+
+When indexing multiple files, each chunk needs a unique identifier—such as combining the filename with the chunk index—so chunks from different documents never overwrite one another in the database.

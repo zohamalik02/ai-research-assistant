@@ -1,18 +1,23 @@
-import os
+from pathlib import Path
 
 
-def load_document(file_path: str) -> str:
-    """Reads and returns the text content of a local document file.
+def load_documents_from_folder(folder_path: str = "data") -> list[dict[str, str]]:
+    """Loads all non-empty .txt files from a folder and returns their filename and text."""
+    folder = Path(folder_path)
+    if not folder.exists() or not folder.is_dir():
+        raise FileNotFoundError(f"Folder not found: '{folder_path}'")
 
-    Raises FileNotFoundError if the path does not exist.
-    """
-    if not os.path.exists(file_path):
-        raise FileNotFoundError(f"Document not found at path: {file_path}")
+    documents: list[dict[str, str]] = []
+    for file_path in sorted(folder.glob("*.txt")):
+        if not file_path.is_file():
+            continue
 
-    with open(file_path, "r", encoding="utf-8") as f:
-        content = f.read().strip()
+        content = file_path.read_text(encoding="utf-8").strip()
+        if content:
+            documents.append({
+                "filename": file_path.name,
+                "source": str(file_path),
+                "text": content,
+            })
 
-    if not content:
-        raise ValueError(f"Document at {file_path} is empty.")
-
-    return content
+    return documents
